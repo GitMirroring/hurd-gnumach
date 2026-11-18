@@ -20,12 +20,14 @@
 #ifndef	_IMMC_H_
 #define	_IMMC_H_
 
-#include <sys/types.h>
+#if	ENABLE_IMMEDIATE_CONSOLE
 
-int immc_cnprobe(struct consdev *cp);
-int immc_cninit(struct consdev *cp);
-int immc_cngetc(dev_t dev, int wait);
-int immc_cnputc(dev_t dev, int c);
-void immc_romputc(char c);
+#include <stdint.h>
+
+void immc_enable (const void *mbi, const uint32_t magic);
+void immc_disable (void);
+void immc_pmap_configure (void);
+
+#endif /* ENABLE_IMMEDIATE_CONSOLE */
 
 #endif	/* _IMMC_H_ */

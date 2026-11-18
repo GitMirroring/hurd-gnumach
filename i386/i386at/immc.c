@@ -25,8 +25,16 @@
 
 #include <device/cons.h>
 #include <mach/boolean.h>
+#include <mach/machine/multiboot.h>
+#include <mach/machine/multiboot2.h>
 #include <i386/vm_param.h>
+#include <i386at/immc.h>
+#include <vm/pmap.h>
 #include <string.h>
+
+#ifdef __x86_64__
+#include <i386at/fb_disp.h>
+#endif
 
 /* This is a special "feature" (read: kludge)
    intended for use only for kernel debugging.
@@ -36,67 +44,46 @@
    so it can be used to debug things that happen very early
    before any devices are initialized.  */
 
-boolean_t immediate_console_enable = TRUE;
+static uint32_t immc_cols = 80;
+#ifdef __x86_64__
+static uint32_t immc_rows = 25;
+#endif
 
-/*
- * XXX we assume that pcs *always* have a console
- */
-int
-immc_cnprobe(struct consdev *cp)
+static void
+immc_ega_scroll (void)
 {
-	int maj, unit, pri;
-
-	maj = 0;
-	unit = 0;
-	pri = CN_INTERNAL;
-
-	cp->cn_dev = makedev(maj, unit);
-	cp->cn_pri = pri;
-	return 0;
+  memmove((void *) phystokv(0xb8000),
+	  (void *) phystokv(0xb8000+80*2), 80*2*24);
+  memset((void *) phystokv((0xb8000+80*2*24)), 0, 80*2);
 }
 
-int
-immc_cninit(struct consdev *cp)
+static void
+immc_ega_putc (int col, char c)
 {
-	return 0;
+  volatile unsigned char *p;
+
+  p = (void *) phystokv(0xb8000 + 80*2*24 + col*2);
+  p[0] = c;
+  p[1] = 0x0f;
 }
 
-int immc_cnmaygetc(void)
-{
-	return -1;
-}
+void (*immc_disp_scroll) (void) = immc_ega_scroll;
+void (*immc_disp_putc) (int col, char c) = immc_ega_putc;
 
-int
-immc_cngetc(dev_t dev, int wait)
-{
-	if (wait) {
-		int c;
-		while ((c = immc_cnmaygetc()) < 0)
-			continue;
-		return c;
-	}
-	else
-		return immc_cnmaygetc();
-}
-
-int
-immc_cnputc(dev_t dev, int c)
+static void
+immc_putc(char c)
 {
 	static int ofs = -1;
 
-	if (!immediate_console_enable)
-		return -1;
-	if (ofs < 0 || ofs >= 80)
+	if (ofs < 0 || ofs >= immc_cols)
 	{
 		ofs = 0;
-		immc_cnputc(dev, '\n');
+		immc_putc('\n');
 	}
 
 	if (c == '\n')
 	{
-		memmove((void *) phystokv(0xb8000),
-			(void *) phystokv(0xb8000+80*2), 80*2*24);
-		memset((void *) phystokv((0xb8000+80*2*24)), 0, 80*2);
+		immc_disp_scroll();
 		ofs = 0;
 	}
 	else if (c == '\r')
@@ -109,26 +96,249 @@ immc_cnputc(dev_t dev, int c)
 	}
 	else
 	{
-		volatile unsigned char *p;
-
-		if (ofs >= 80)
+		if (ofs >= immc_cols)
 		{
-			immc_cnputc(dev, '\r');
-			immc_cnputc(dev, '\n');
+			immc_putc('\r');
+			immc_putc('\n');
 		}
 
-		p = (void *) phystokv(0xb8000 + 80*2*24 + ofs*2);
-		p[0] = c;
-		p[1] = 0x0f;
+		immc_disp_putc (ofs, c);
 		ofs++;
 	}
-	return 0;
+}
+
+/* The frame buffer immediate console is only supported on 64 bit. It
+   is assumed that any 32 bit kernel would be running on a traditional
+   BIOS with an EGA like display being available.
+ */
+#ifdef __x86_64__
+
+/* Keep determination of the frame buffer mapping very simple by
+   choosing a page table L4 slot that is unused and map it there. */
+#ifndef KERNEL_MAP_BASE
+#error  KERNEL_MAP_BASE undefined
+#endif
+
+#if KERNEL_MAP_BASE >= (1U << L4SHIFT) && KERNEL_MAP_BASE < (2U << L4SHIFT)
+#define IMMC_FB_L4_INDEX 0x1FFUL
+#else
+#define IMMC_FB_L4_INDEX 1UL
+#endif
+#define IMMC_FB_VADDR ((void *)(IMMC_FB_L4_INDEX << L4SHIFT))
+
+/* This definition of IMMC_FB_NUM_PAGETABLES is sufficient to map a
+   32bpp frame buffer of size 1920x1080. */
+#define IMMC_FB_NUM_PAGETABLES 4
+#define IMMC_MAXCOLS 160
+#define IMMC_MAXROWS  60
+
+static uint8_t  immc_matrix[IMMC_MAXCOLS * IMMC_MAXROWS];
+static uint8_t *immc_fb_vaddr;
+
+/* IMMC_SCROLL_DOWN can be defined to begin the output at the top of
+   the screen and scroll down. This is not particularly useful other
+   than to provide a means to test fb_disp_mvdown(). */
+static void
+immc_fb_scroll (void)
+{
+#ifndef IMMC_SCROLL_DOWN
+  fb_disp_mvup (immc_cols, 0, immc_cols * (immc_rows - 1));
+  fb_disp_clear ((immc_rows - 1) * immc_cols, immc_cols);
+#else
+  fb_disp_mvdown((immc_cols * (immc_rows - 1)) - 1,
+		 (immc_cols * immc_rows) - 1,
+		 immc_cols * (immc_rows - 1));
+  fb_disp_clear(0, immc_cols);
+#endif
+}
+
+static void
+immc_fb_putc (int col, char c)
+{
+#ifndef IMMC_SCROLL_DOWN
+  fb_disp_put(col + (immc_cols * (immc_rows - 1)), c);
+#else
+  fb_disp_put(col, c);
+#endif
+}
+
+static pt_entry_t
+immc_l3_table[NPTES] __aligned(PAGE_SIZE);
+static pt_entry_t
+immc_l2_table[NPTES] __aligned(PAGE_SIZE);
+static pt_entry_t
+immc_l1_tables[IMMC_FB_NUM_PAGETABLES][NPTES] __aligned(PAGE_SIZE);
+
+static void
+immc_enable_fb(const uint64_t paddr,
+	       const uint32_t width,
+	       const uint32_t height,
+	       const uint8_t  bpp)
+{
+  uint64_t fb_size = (width * height * (bpp / 8));
+
+  const uint64_t paddr_end = round_page (paddr + fb_size);
+  uint64_t paddr_map = trunc_page (paddr);
+
+  memset (immc_l3_table, 0, sizeof (immc_l3_table));
+  memset (immc_l2_table, 0, sizeof (immc_l2_table));
+
+  static_assert (IMMC_FB_NUM_PAGETABLES < NPTES);
+
+  /* Map as much of the frame buffer as possible given the limit of
+     IMMC_FB_NUM_PAGETABLES page tables. */
+  for (unsigned int i = 0;
+       i < IMMC_FB_NUM_PAGETABLES && paddr_map < paddr_end;
+       i++)
+    {
+      immc_l2_table[i] = (pa_to_pte (_kvtophys (&immc_l1_tables[i]))
+			  | INTEL_PTE_VALID | INTEL_PTE_WRITE);
+
+      for (unsigned int j = 0; j < NPTES; j++)
+	{
+	  if (paddr_map < paddr_end)
+	    {
+	      immc_l1_tables[i][j] = (pa_to_pte (paddr_map)
+				     | INTEL_PTE_NCACHE | INTEL_PTE_WTHRU
+				     | INTEL_PTE_VALID | INTEL_PTE_WRITE);
+	      paddr_map += PAGE_SIZE;
+	    }
+	  else
+	    immc_l1_tables[i][j] = 0UL;
+	}
+    }
+
+  immc_l3_table[0] = (pa_to_pte (_kvtophys (&immc_l2_table))
+		      | INTEL_PTE_VALID | INTEL_PTE_WRITE);
+
+  uint32_t mapped_height = ((paddr_map - paddr) / width / (bpp / 8));
+
+  if (mapped_height > height)
+    mapped_height = height;
+
+  pt_entry_t *l4_vaddr = (pt_entry_t *)phystokv (get_cr3 ());
+
+  if (l4_vaddr != NULL && l4_vaddr[IMMC_FB_L4_INDEX] == 0)
+    {
+      l4_vaddr[IMMC_FB_L4_INDEX] =
+	(pa_to_pte (_kvtophys (&immc_l3_table))
+	 | INTEL_PTE_VALID | INTEL_PTE_WRITE);
+
+      if (fb_disp_init (IMMC_FB_VADDR, width, mapped_height, bpp))
+	{
+	  immc_rows = fb_disp_max_rows();
+	  immc_cols = fb_disp_max_cols();
+
+	  if (immc_rows > IMMC_MAXROWS)
+	    immc_rows = IMMC_MAXROWS;
+
+	  if (immc_cols > IMMC_MAXCOLS)
+	    immc_cols = IMMC_MAXCOLS;
+
+	  if (fb_disp_set_dimensions (immc_cols, immc_rows, immc_matrix))
+	    immc_fb_vaddr = IMMC_FB_VADDR;
+	}
+
+      if (immc_fb_vaddr == NULL)
+	{
+	  l4_vaddr[IMMC_FB_L4_INDEX] = 0UL;
+	  flush_tlb ();
+	}
+    }
+}
+#endif /* __x86_64__ */
+
+void
+immc_enable(const void *mbi, const uint32_t magic)
+{
+#ifdef __x86_64__
+  if (magic == MULTIBOOT_LOADER_MAGIC)
+    {
+      const struct multiboot_raw_info *mb1 =
+	(const struct multiboot_raw_info *)mbi;
+
+      if (mb1->flags & MULTIBOOT_FRAMEBUFFER
+	  && mb1->fb_info.framebuffer_type == MULTIBOOT_FRAMEBUFFER_TYPE_RGB)
+	{
+	  immc_enable_fb(mb1->fb_info.framebuffer_addr,
+			 mb1->fb_info.framebuffer_width,
+			 mb1->fb_info.framebuffer_height,
+			 mb1->fb_info.framebuffer_bpp);
+	}
+    }
+  else if (magic == MULTIBOOT2_BOOTLOADER_MAGIC)
+    {
+      const struct multiboot2_raw_info *mb2 =
+	(const struct multiboot2_raw_info *)mbi;
+      const struct multiboot2_tag_framebuffer *fb_tag = NULL;
+      const uint32_t tags_len =
+	(mb2->total_size - offsetof(struct multiboot2_raw_info, content));
+      uint32_t offset = 0;
+
+      while (offset < tags_len)
+	{
+	  const struct multiboot2_tag *tag =
+	    (const struct multiboot2_tag *)&mb2->content[offset];
+
+	  if (tag->type == MULTIBOOT2_TAG_TYPE_FRAMEBUFFER)
+	    {
+	      fb_tag = (const struct multiboot2_tag_framebuffer *)tag;
+
+	      if (fb_tag->common.framebuffer_type
+		  == MULTIBOOT2_FRAMEBUFFER_TYPE_RGB)
+		{
+		  immc_enable_fb(fb_tag->common.framebuffer_addr,
+				 fb_tag->common.framebuffer_width,
+				 fb_tag->common.framebuffer_height,
+				 fb_tag->common.framebuffer_bpp);
+		  break;
+		}
+	    }
+
+	  offset += MULTIBOOT2_NEXT_TAG_OFFSET(tag->size);
+	}
+    }
+
+  if (immc_fb_vaddr != NULL)
+    {
+      immc_disp_scroll = immc_fb_scroll;
+      immc_disp_putc = immc_fb_putc;
+
+      fb_disp_cls();
+    }
+#endif /* __x86_64__ */
+
+  romputc = immc_putc;
+}
+
+/* kernel_pmap is not locked in this module. The immediate console is
+   operational only during early boot when there is 1 active CPU. */
+void
+immc_pmap_configure (void)
+{
+#ifdef __x86_64__
+  if (immc_fb_vaddr != NULL &&
+      kernel_pmap->l4base[IMMC_FB_L4_INDEX] == 0UL)
+    {
+      kernel_pmap->l4base[IMMC_FB_L4_INDEX] =
+	(pa_to_pte (_kvtophys (&immc_l3_table))
+	 | INTEL_PTE_VALID | INTEL_PTE_WRITE);
+    }
+#endif /* __x86_64__ */
 }
 
 void
-immc_romputc(char c)
+immc_disable (void)
 {
-	immc_cnputc (0, c);
-}
+#ifdef __x86_64__
+  if (immc_fb_vaddr != NULL)
+    {
+      kernel_pmap->l4base[IMMC_FB_L4_INDEX] = 0UL;
+      flush_tlb();
+      immc_fb_vaddr = NULL;
+    }
+#endif /* __x86_64__ */
 
+  romputc = NULL;
+}
 #endif /* ENABLE_IMMEDIATE_CONSOLE */

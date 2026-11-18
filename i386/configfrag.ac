@@ -68,7 +68,11 @@ esac]
 
 # The immediate console, useful for debugging early system
 # initialization.  Disabled by default.
-AC_DEFINE([ENABLE_IMMEDIATE_CONSOLE], [0], [ENABLE_IMMEDIATE_CONSOLE])
+AC_ARG_ENABLE([immc],
+  AS_HELP_STRING([--enable-immc], [enable immediate console (for debugging)]))
+[if [ x"$enable_immc" = xyes ]; then]
+  AC_DEFINE([ENABLE_IMMEDIATE_CONSOLE], [1], [ENABLE_IMMEDIATE_CONSOLE])
+[fi]
 
 AC_ARG_ENABLE([lpr],
   AS_HELP_STRING([--enable-lpr], [lpr device; on ix86-at enabled by default]))

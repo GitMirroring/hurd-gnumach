@@ -74,6 +74,7 @@
 #include <i386at/elf.h>
 #include <i386at/idt.h>
 #include <i386at/int_init.h>
+#include <i386at/immc.h>
 #include <i386at/kd.h>
 #include <i386at/rtc.h>
 #include <i386at/mbinfo.h>
@@ -85,11 +86,10 @@
 #include <xen/store.h>
 #include <xen/evt.h>
 #include <xen/xen.h>
-#endif	/* MACH_XEN */
 
-#if	ENABLE_IMMEDIATE_CONSOLE
-#include "immc.h"
-#endif	/* ENABLE_IMMEDIATE_CONSOLE */
+/* The immediate console is not required or supported on XEN. */
+#undef  ENABLE_IMMEDIATE_CONSOLE
+#endif	/* MACH_XEN */
 
 /* Location of the kernel's symbol table.
    Both of these are 0 if none is available.  */
@@ -185,6 +185,9 @@ void machine_init(void)
 	/*
 	 * Initialize the console.
 	 */
+#if	ENABLE_IMMEDIATE_CONSOLE
+	immc_disable();
+#endif	/* ENABLE_IMMEDIATE_CONSOLE */
 	cninit();
 
 #ifdef LINUX_DEV
@@ -735,6 +738,10 @@ i386at_init(const struct multiboot2_raw_info *mb2_info)
 	 */
 	pmap_bootstrap();
 
+#if	ENABLE_IMMEDIATE_CONSOLE
+	immc_pmap_configure ();
+#endif	/* ENABLE_IMMEDIATE_CONSOLE */
+
 	/*
 	 *	Load physical segments into the VM system.
 	 *	The early allocation functions become unusable after
@@ -802,7 +809,7 @@ void c_boot_entry(vm_offset_t bi, uint32_t magic)
 	const struct multiboot2_raw_info *mb2_info = NULL;
 
 #if	ENABLE_IMMEDIATE_CONSOLE
-	romputc = immc_romputc;
+	immc_enable((const void *)phystokv(bi), magic);
 #endif	/* ENABLE_IMMEDIATE_CONSOLE */
 
 #ifndef MACH_XEN

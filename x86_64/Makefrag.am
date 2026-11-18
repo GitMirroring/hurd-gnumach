@@ -51,8 +51,11 @@ libkernel_a_SOURCES += \
 	i386/i386at/cram.h \
 	x86_64/cpuboot.S \
 	i386/i386at/disk.h \
+	i386/i386at/fb_disp.c \
+	i386/i386at/fb_disp.h \
 	i386/i386at/i8250.h \
 	i386/i386at/immc.c \
+	i386/i386at/immc.h \
 	i386/i386at/int_init.c \
 	i386/i386at/int_init.h \
 	x86_64/interrupt.S \

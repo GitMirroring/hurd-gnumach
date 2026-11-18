@@ -42,6 +42,7 @@ multiboot2_hdr:
 	.short MULTIBOOT2_HEADER_TAG_MODULE_ALIGN
 	.short 0
 	.long  8
+#if defined(__x86_64__) || !ENABLE_IMMEDIATE_CONSOLE
 	/* Frame buffer specified with no preference for width, height
 	   and depth. */
 	.short MULTIBOOT2_HEADER_TAG_FRAMEBUFFER
@@ -51,6 +52,7 @@ multiboot2_hdr:
 	.long  0 /* No preference. */
 	.long  0 /* No preference. */
 	.long  0 /* Padding */
+#endif
 	/* There must always be an 'end' (empty) tag */
 	.short MULTIBOOT2_HEADER_TAG_END
 	.short 0

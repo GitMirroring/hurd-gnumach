@@ -167,13 +167,14 @@ cnputc(char c)
 		(*cn_tab->cn_putc)(cn_tab->cn_dev, c);
 		if (c == '\n')
 			(*cn_tab->cn_putc)(cn_tab->cn_dev, '\r');
-	} else if (romputc) {
-		(*romputc)(c);
-		if (c == '\n')
-			(*romputc)('\r');
-	}
+	} else {
+	        if (romputc) {
+		  (*romputc)(c);
+		  if (c == '\n')
+		    (*romputc)('\r');
+		}
+
 #if CONSBUFSIZE > 0
-	else {
 		if (consbufused == FALSE) {
 			consbp = consbuf;
 			consbufused = TRUE;
