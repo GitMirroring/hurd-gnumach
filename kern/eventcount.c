@@ -342,6 +342,7 @@ simpler_thread_setrun(
 	runq_lock(rq);	/* lock the run queue */
 	enqueue_head(&(rq)->runq[whichq], &((th)->links));
 
+	runq_setbit((rq)->bitmap, whichq);
 	if (whichq < (rq)->low || (rq)->count == 0)
 		 (rq)->low = whichq;	/* minimize */
 	(rq)->count++;

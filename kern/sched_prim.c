@@ -578,20 +578,22 @@ static thread_t thread_select(
 			else {
 				thread = (thread_t) dequeue_head(q);
 				thread->runq = RUN_QUEUE_NULL;
+				if (queue_empty(q))
+				  runq_clrbit(pset->runq.bitmap, pset->runq.low);
 				pset->runq.count--;
+
+				if (pset->runq.count == 0)
+				  pset->runq.low = NRQS;
 #if	MACH_FIXPRI
 				/*
 				 *	Cannot lazy evaluate pset->runq.low for
 				 *	fixed priority policy
 				 */
-				if ((pset->runq.count > 0) &&
-				    (pset->policies & POLICY_FIXEDPRI)) {
-					    while (queue_empty(q)) {
-						pset->runq.low++;
-						q++;
-					    }
+				else if (queue_empty(q) && (pset->policies & POLICY_FIXEDPRI)) {
+				  pset->runq.low++;
+				  runq_findbit(pset->runq.bitmap, &pset->runq.low);
 				}
-#endif	/* MACH_FIXPRI */
+#endif /* MACH_FIXPRI */
 #if	DEBUG
 				checkrq(&pset->runq, "thread_select: after");
 #endif	/* DEBUG */
@@ -1182,6 +1184,16 @@ void update_priority(
 }
 
 /*
+ *	Map sched_pri to a valid run queue index.
+ */
+static inline unsigned int runq_index (int pri) {
+  if (invalid_pri(pri)) {
+    printf("thread_setrun: pri too high (%d)\n", pri);
+    return NRQS - 1;
+  }
+  return pri;
+}
+/*
  *	run_queue_enqueue macro for thread_setrun().
  */
 #if	DEBUG
@@ -1189,15 +1201,11 @@ void update_priority(
 	MACRO_BEGIN							\
 	    unsigned int	whichq;					\
 									\
-	    whichq = (th)->sched_pri;					\
-	    if (whichq >= NRQS) {					\
-	printf("thread_setrun: pri too high (%d)\n", (th)->sched_pri);  \
-		whichq = NRQS - 1;					\
-	    }								\
-									\
+	    whichq = runq_index((th)->sched_pri);			\
 	    runq_lock(rq);	/* lock the run queue */	\
 	    checkrq((rq), "thread_setrun: before adding thread");	\
 	    enqueue_tail(&(rq)->runq[whichq], &((th)->links));		\
+	    runq_setbit((rq)->bitmap, whichq);				\
 									\
 	    if (whichq < (rq)->low || (rq)->count == 0) 		\
 		 (rq)->low = whichq;	/* minimize */			\
@@ -1213,14 +1221,10 @@ void update_priority(
 	MACRO_BEGIN							\
 	    unsigned int	whichq;					\
 									\
-	    whichq = (th)->sched_pri;					\
-	    if (whichq >= NRQS) {					\
-	printf("thread_setrun: pri too high (%d)\n", (th)->sched_pri);  \
-		whichq = NRQS - 1;					\
-	    }								\
-									\
+	    whichq = runq_index((th)->sched_pri);			\
 	    runq_lock(rq);	/* lock the run queue */	\
 	    enqueue_tail(&(rq)->runq[whichq], &((th)->links));		\
+	    runq_setbit((rq)->bitmap, whichq);				\
 									\
 	    if (whichq < (rq)->low || (rq)->count == 0) 		\
 		 (rq)->low = whichq;	/* minimize */			\
@@ -1441,6 +1445,7 @@ struct run_queue *rem_runq(
 	thread_t		th)
 {
 	struct run_queue	*rq;
+	int whichq;
 
 	rq = th->runq;
 	/*
@@ -1463,7 +1468,13 @@ struct run_queue *rem_runq(
 			thread_check(th, rq);
 #endif	/* DEBUG */
 			remqueue(&rq->runq[0], (queue_entry_t) th);
+			whichq = runq_index(th->sched_pri);
+			if (queue_empty(&rq->runq[whichq]))
+			  runq_clrbit(rq->bitmap, whichq);
 			rq->count--;
+
+			if (rq->count == 0)
+			  rq->low = NRQS;
 #if	DEBUG
 			checkrq(rq, "rem_runq: after removing thread");
 #endif	/* DEBUG */
@@ -1515,19 +1526,29 @@ thread_t choose_thread(
 
 	simple_lock(&runq->lock);
 	if (runq->count > 0) {
-	    q = runq->runq + runq->low;
-	    for (i = runq->low; i < NRQS ; i++, q++) {
-		if (!queue_empty(q)) {
-		    th = (thread_t) dequeue_head(q);
-		    th->runq = RUN_QUEUE_NULL;
-		    runq->count--;
-		    runq->low = i;
-		    simple_unlock(&runq->lock);
-		    return th;
-		}
-	    }
-	    panic("choose_thread");
-	    /*NOTREACHED*/
+	  runq_findbit(runq->bitmap, &runq->low);
+	  i = runq->low;
+	  if (i >= NRQS) {
+	    panic("choose_thread: bitmap/count mismatch");
+	  }
+	  q = runq->runq + i;
+	  if (queue_empty(q)) {
+	    panic("choose_thread: bitmap points to empty queue");
+	  }
+	  th = (thread_t) dequeue_head(q);
+	  th->runq = RUN_QUEUE_NULL;
+
+	  if (queue_empty(q)) {
+	    runq_clrbit(runq->bitmap, i);
+	    if (runq->count > 1)
+	      runq->low = i + 1;
+	    else
+	      runq->low = NRQS;
+	  }
+	  runq->count--;
+
+	  simple_unlock(&runq->lock);
+	  return th;
 	}
 	simple_unlock(&runq->lock);
 
@@ -1561,35 +1582,40 @@ thread_t choose_pset_thread(
 	runq = &pset->runq;
 
 	if (runq->count > 0) {
-	    q = runq->runq + runq->low;
-	    for (i = runq->low; i < NRQS ; i++, q++) {
-		if (!queue_empty(q)) {
-		    th = (thread_t) dequeue_head(q);
-		    th->runq = RUN_QUEUE_NULL;
-		    runq->count--;
-		    /*
-		     *	For POLICY_FIXEDPRI, runq->low must be
-		     *	accurate!
-		     */
-#if	MACH_FIXPRI
-		    if ((runq->count > 0) &&
-			(pset->policies & POLICY_FIXEDPRI)) {
-			    while (queue_empty(q)) {
-				q++;
-				i++;
-			    }
-		    }
-#endif	/* MACH_FIXPRI */
-		    runq->low = i;
-#if	DEBUG
-		    checkrq(runq, "choose_pset_thread");
-#endif	/* DEBUG */
-		    simple_unlock(&runq->lock);
-		    return th;
-		}
+	    runq_findbit(runq->bitmap, &runq->low);
+	    i = runq->low;
+	    if (i >= NRQS)
+		panic("choose_pset_thread: bitmap/count mismatch");
+	    q = runq->runq + i;
+	    if (queue_empty(q))
+		panic("choose_pset_thread: bitmap points to empty queue");
+	    th = (thread_t) dequeue_head(q);
+	    th->runq = RUN_QUEUE_NULL;
+
+	    if (queue_empty(q)) {
+	      runq_clrbit(runq->bitmap, i);
+	      if (runq->count > 1)
+		runq->low = i + 1;
+	      else
+		runq->low = NRQS;
 	    }
-	    panic("choose_pset_thread");
-	    /*NOTREACHED*/
+	    runq->count--;
+
+	    /*
+	     *	For POLICY_FIXEDPRI, runq->low must be
+	     *	accurate!
+	     */
+#if	MACH_FIXPRI
+	    if (queue_empty(q) &&
+		     (pset->policies & POLICY_FIXEDPRI)) {
+	      runq_findbit(runq->bitmap, &runq->low);
+	    }
+#endif	/* MACH_FIXPRI */
+#if	DEBUG
+	  checkrq(runq, "choose_pset_thread");
+#endif	/* DEBUG */
+	    simple_unlock(&runq->lock);
+	    return th;
 	}
 	simple_unlock(&runq->lock);
 
@@ -1937,9 +1963,14 @@ do_runq_scan(
 			     *	from the runq to make it safe.
 			     */
 			    remqueue(q, (queue_entry_t) thread);
+
+			    if (queue_empty(q))
+			      runq_clrbit(runq->bitmap, q - runq->runq);
 			    runq->count--;
 			    thread->runq = RUN_QUEUE_NULL;
 
+			    if (runq->count == 0)
+			      runq->low = NRQS;
 			    stuck_threads[stuck_count++] = thread;
 if (do_thread_scan_debug)
     printf("do_runq_scan: adding thread %p\n", thread);
@@ -2017,11 +2048,16 @@ void checkrq(
 	int		i, j;
 	queue_entry_t	e;
 	int		low;
+	unsigned const int bits_per_long = sizeof(unsigned long) * 8;
+	unsigned long mask;
 
 	low = -1;
 	j = 0;
 	q1 = rq->runq;
 	for (i = 0; i < NRQS; i++) {
+	    mask = 1UL << (i % bits_per_long);
+	    if (((rq->bitmap[i / bits_per_long] & mask) != 0) == (queue_empty (q1)))
+	      panic("checkrq: bitmap mismatch for queue %d at %s", i, msg);
 	    if (q1->next == q1) {
 		if (q1->prev != q1)
 		    panic("checkrq: empty at %s", msg);

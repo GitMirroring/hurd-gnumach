@@ -62,11 +62,17 @@
 #endif	/* STAT_TIME */
 #define NRQS	65			/* 65 run queues per cpu */
 
+/*
+ *      Bitmap size for priority tracking.
+ */
+#define NRQS_BITMAP_SIZE	((NRQS + (sizeof(unsigned long) * 8) - 1) / (sizeof(unsigned long) * 8))
+
 struct run_queue {
 	queue_head_t		runq[NRQS];	/* one for each priority */
 	decl_simple_lock_data(,	lock);		/* one lock for all queues,
 						   shall be taken at splsched
 						   only */
+	unsigned long		bitmap[NRQS_BITMAP_SIZE]; /* priority bitmap */
 	int			low;		/* low queue value */
 	int			count;		/* count of threads runable */
 };
@@ -157,6 +163,51 @@ struct shift {
 };
 
 typedef	struct shift	*shift_t, shift_data_t;
+
+/*
+ *	Bitmap operations for run queue priority tracking.
+ */
+
+static inline void runq_setbit(unsigned long *bitmap, int pri) {
+  bitmap[pri / (sizeof(unsigned long) * 8)] |=
+    (1UL << (pri % (sizeof(unsigned long) * 8)));
+}
+
+static inline void runq_clrbit(unsigned long *bitmap, int pri) {
+  bitmap[pri / (sizeof(unsigned long) * 8)] &=
+    ~(1UL << (pri % (sizeof(unsigned long) * 8)));
+}
+
+static inline void runq_findbit(const unsigned long *bitmap, int *low) {
+  int i;
+  unsigned long word;
+  const int bits_per_long = sizeof(unsigned long) * 8;
+
+  if (*low >= NRQS) {
+    *low = NRQS;
+    return;
+  }
+
+
+  for (i = *low / bits_per_long; i < NRQS_BITMAP_SIZE; i++) {
+    word = bitmap[i];
+
+    if (word != 0) {
+      int bit;
+#if defined(__GNUC__)
+      bit = __builtin_ctzl(word);
+#else
+      for (bit = 0; bit < bits_per_long; bit++) {
+	if (word & (1UL << bit))
+	  break;
+      }
+#endif
+      *low = i * bits_per_long + bit;
+      return;
+    }
+  }
+  *low = NRQS;
+}
 
 /*
  *	sched_tick increments once a second.  Used to age priorities.

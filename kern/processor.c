@@ -138,8 +138,11 @@ void pset_init(
 	int	i;
 
 	simple_lock_init(&pset->runq.lock);
-	pset->runq.low = 0;
+	pset->runq.low = NRQS;
 	pset->runq.count = 0;
+	for (i = 0; i < NRQS_BITMAP_SIZE; i++) {
+	    pset->runq.bitmap[i] = 0;
+	}
 	for (i = 0; i < NRQS; i++) {
 	    queue_init(&(pset->runq.runq[i]));
 	}
@@ -190,8 +193,11 @@ void processor_init(
 	int	i;
 
 	simple_lock_init(&pr->runq.lock);
-	pr->runq.low = 0;
+	pr->runq.low = NRQS;
 	pr->runq.count = 0;
+	for (i = 0; i < NRQS_BITMAP_SIZE; i++) {
+	    pr->runq.bitmap[i] = 0;
+	}
 	for (i = 0; i < NRQS; i++) {
 	    queue_init(&(pr->runq.runq[i]));
 	}
