@@ -188,36 +188,22 @@ ast_check(void)
 #endif	/* MACH_FIXPRI			 */
 		rq = &(myprocessor->processor_set->runq);
 		if (!(myprocessor->first_quantum) && (rq->count > 0)) {
-		    queue_t 		q;
-		    /*
-		     *	This is not the first quantum, and there may
-		     *	be something in the processor_set runq.
-		     *	Check whether low hint is accurate.
-		     */
-		    q = rq->runq + *(volatile int *)&rq->low;
-		    if (queue_empty(q)) {
-			int i;
-
-			/*
-			 *	Need to recheck and possibly update hint.
-			 */
-			runq_lock(rq);
-			q = rq->runq + rq->low;
-			if (rq->count > 0) {
-			    for (i = rq->low; i < NRQS; i++) {
-				if(!(queue_empty(q)))
-				    break;
-				q++;
-			    }
-			    rq->low = i;
-			}
-			runq_unlock(rq);
-		    }
-
+		  /*
+		   *	This is not the first quantum, and there may
+		   *	be something in the processor_set runq.
+		   *	Check whether low hint is accurate.
+		   */
+		  runq_lock(rq);
+		  /*
+		   *	Need to recheck count and possibly update low.
+		   */
+		  if (rq->count > 0) {
+		    runq_findbit(rq->bitmap, &rq->low);
 		    if (rq->low <= thread->sched_pri) {
-			ast_on(mycpu, AST_BLOCK);
-			break;
+		      ast_on(mycpu, AST_BLOCK);
 		    }
+		  }
+		  runq_unlock(rq);
 		}
 #if	MACH_FIXPRI
 		}
