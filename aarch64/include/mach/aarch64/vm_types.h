@@ -133,9 +133,6 @@ typedef long_integer_t rpc_long_integer_t;
 typedef	rpc_vm_size_t *	rpc_vm_size_array_t;
 typedef	rpc_vm_offset_t *	rpc_vm_offset_array_t;
 
-typedef rpc_vm_size_t *	rpc_vm_size_array_t;
-typedef rpc_vm_offset_t *	rpc_vm_offset_array_t;
-
 #endif	/* __ASSEMBLER__ */
 
 /*
