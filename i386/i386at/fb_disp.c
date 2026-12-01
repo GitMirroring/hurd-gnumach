@@ -133,7 +133,7 @@ static uint8_t *fb_font_start = vgafont14;
 
 static const uint32_t fb_cursor_h = 2;
 
-#define fb_colbyte_white 0xaa
+#define fb_colbyte_white 0xff
 #define fb_colbyte_black 0x00
 
 boolean_t
