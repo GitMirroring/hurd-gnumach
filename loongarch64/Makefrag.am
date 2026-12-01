@@ -1,0 +1,39 @@
+# Makefile fragment for loongarch64.
+
+# Copyright (C) 2026 Free Software Foundation, Inc.
+
+# Author: DonjuanPlatinum <donplat@barrensea.org>
+
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
+
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+
+# You should have received a copy of the GNU General Public License along
+# with this program; if not, write to the Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
+# Building a distribution.
+EXTRA_DIST += \
+	loongarch64/loongarch64/mach_loongarch64.srv \
+	loongarch64/include/mach/loongarch64
+
+if HOST_loongarch64
+
+# Installation.
+
+include_mach_loongarch64dir = $(includedir)/mach/loongarch64
+include_mach_loongarch64_HEADERS = \
+	loongarch64/include/mach/loongarch64/asm.h \
+	loongarch64/include/mach/loongarch64/boolean.h \
+	loongarch64/include/mach/loongarch64/kern_return.h \
+	loongarch64/include/mach/loongarch64/machine_types.defs \
+	loongarch64/include/mach/loongarch64/syscall_sw.h \
+	loongarch64/include/mach/loongarch64/vm_types.h
+
+endif # HOST_loongarch64
