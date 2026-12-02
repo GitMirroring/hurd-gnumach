@@ -44,6 +44,7 @@
 #include <i386at/idt.h>
 #include <i386at/int_init.h>
 #include <i386/cpu.h>
+#include <i386/pat.h>
 #include <i386/smp.h>
 
 #include <i386at/model_dep.h>
@@ -256,6 +257,8 @@ cpu_setup(int cpu)
 
     ap_ktss_init(cpu);
     printf("AP=(%u) ktss done\n", cpu);
+
+    x86_pat_copy_boot_cpu();
 
     /* Initialize machine_slot fields with the cpu data */
     machine_slot[cpu].cpu_subtype = CPU_SUBTYPE_AT386;

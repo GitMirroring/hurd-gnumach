@@ -35,6 +35,7 @@
 #define _VM_VM_KERN_H_
 
 #include <mach/kern_return.h>
+#include <vm/pmap.h>
 #include <vm/vm_map.h>
 
 extern kern_return_t    projected_buffer_allocate(vm_map_t, vm_size_t, int,
@@ -56,7 +57,7 @@ extern kern_return_t	kmem_valloc(vm_map_t, vm_offset_t *, vm_size_t);
 extern kern_return_t	kmem_alloc_wired(vm_map_t, vm_offset_t *, vm_size_t);
 extern kern_return_t	kmem_alloc_wired_flags(vm_map_t, vm_offset_t *, vm_size_t, unsigned flags);
 extern kern_return_t	kmem_alloc_aligned(vm_map_t, vm_offset_t *, vm_size_t);
-extern void*		kmem_map_aligned_table(phys_addr_t, vm_size_t, int);
+extern void*		kmem_map_aligned_physmem(phys_addr_t, vm_size_t, pt_mem_type_t, int);
 
 extern void		kmem_free(vm_map_t, vm_offset_t, vm_size_t);
 

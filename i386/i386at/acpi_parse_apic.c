@@ -33,6 +33,7 @@
 #include <kern/debug.h>
 #include <i386/vm_param.h>  /* phystokv */
 #include <i386/apic.h>      /* lapic, ioapic... */
+#include <i386/pat.h>
 #include <i386at/acpi_parse_apic.h>
 #include <vm/vm_kern.h>
 
@@ -260,6 +261,20 @@ acpi_get_sdt_base (int *is_64bit)
     }
 
   return sdt_base;
+}
+
+inline
+static void*
+kmem_map_aligned_table(
+	phys_addr_t	phys_address,
+	vm_size_t	size,
+	int		mode)
+{
+  return kmem_map_aligned_physmem(
+	phys_address,
+	size,
+	x86_pat_uncached(),
+	mode);
 }
 
 /*

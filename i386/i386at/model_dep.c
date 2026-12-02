@@ -60,6 +60,7 @@
 #include <i386/ldt.h>
 #include <i386/spl.h>
 #include <i386/mp_desc.h>
+#include <i386/pat.h>
 #include <i386/pit.h>
 #include <i386/pmap.h>
 #include <i386/proc_reg.h>
@@ -807,6 +808,9 @@ void c_boot_entry(vm_offset_t bi, uint32_t magic)
 #endif
 {
 	const struct multiboot2_raw_info *mb2_info = NULL;
+	int cpu_type = discover_x86_cpu_type ();
+
+	x86_pat_init ();
 
 #if	ENABLE_IMMEDIATE_CONSOLE
 	immc_enable((const void *)phystokv(bi), magic);
@@ -835,8 +839,6 @@ void c_boot_entry(vm_offset_t bi, uint32_t magic)
 	     multiboot1 cases. */
 	  boot_info = *(typeof(boot_info)*)phystokv(bi);
 
-	int cpu_type;
-
 	/* Before we do _anything_ else, print the hello message.
 	   If there are no initialized console devices yet,
 	   it will be stored and printed at the first opportunity.  */
@@ -851,8 +853,6 @@ void c_boot_entry(vm_offset_t bi, uint32_t magic)
 	mfn_list = (void*)boot_info.mfn_list;
 #endif
 #endif	/* MACH_XEN */
-
-	cpu_type = discover_x86_cpu_type ();
 
 	/*
 	 * Do basic VM initialization

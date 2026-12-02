@@ -653,7 +653,7 @@ retry:
 }
 
 /*
- * kmem_map_aligned_table: map a table or structure in a virtual memory page
+ * kmem_map_aligned_physmem: map a table or structure in a virtual memory page
  * Align the table initial address with the page initial address.
  *
  * Parameters:
@@ -665,9 +665,10 @@ retry:
  */
 
 void*
-kmem_map_aligned_table(
+kmem_map_aligned_physmem(
 	phys_addr_t	phys_address,
 	vm_size_t	size,
+	pt_mem_type_t   mem_type,
 	int		mode)
 {
 	vm_offset_t virt_addr;
@@ -684,7 +685,9 @@ kmem_map_aligned_table(
 		return NULL;
 
 	(void) pmap_map_bd(virt_addr, nearest_page,
-				nearest_page + round_page(size), mode);
+			   nearest_page + round_page(size),
+			   mem_type,
+			   mode);
 
 	/* XXX remember mapping somewhere so we can free it? */
 

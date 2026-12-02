@@ -67,6 +67,19 @@
 typedef phys_addr_t pt_entry_t;
 #define PT_ENTRY_NULL	((pt_entry_t *) 0)
 
+/* The pt_mem_type_t is formed from these bit fields:
+   PWT bit 3 (INTEL_PTE_WTHRU)
+   PCD bit 4 (INTEL_PTE_NCACHE)
+   PAT bit 7
+
+   More recent processors use these bits in combination to index into
+   the Page Attribute Table (PAT). Processors that pre-date the PAT
+   can still use bits 3 and 4 as a legacy memory type specification.
+   Any values of this type are assumed to be well formed by the
+   caller.
+*/
+typedef pt_entry_t pt_mem_type_t;
+
 #endif	/* __ASSEMBLER__ */
 
 #define INTEL_OFFMASK	0xfff	/* offset within page */

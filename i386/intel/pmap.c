@@ -570,6 +570,7 @@ vm_offset_t pmap_map_bd(
 	vm_offset_t	virt,
 	phys_addr_t	start,
 	phys_addr_t	end,
+	pt_mem_type_t   mem_type,
 	vm_prot_t	prot)
 {
 	pt_entry_t	template;
@@ -581,7 +582,7 @@ vm_offset_t pmap_map_bd(
 #endif	/* MACH_PV_PAGETABLES */
 
 	template = pa_to_pte(start)
-		| INTEL_PTE_NCACHE|INTEL_PTE_WTHRU
+		| mem_type
 		| INTEL_PTE_VALID;
 	if (CPU_HAS_FEATURE(CPU_FEATURE_PGE))
 		template |= INTEL_PTE_GLOBAL;

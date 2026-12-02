@@ -203,6 +203,7 @@ extern vm_offset_t pmap_map_bd(
         vm_offset_t virt,
         phys_addr_t start,
         phys_addr_t end,
+	pt_mem_type_t mem_type,
         vm_prot_t prot);
 
 /*

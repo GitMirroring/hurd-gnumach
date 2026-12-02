@@ -567,6 +567,7 @@ vmtophys (void *addr)
 /* XXX: Quick hacking. */
 /* Remap physical address into virtual address. */
 
+#include <i386/pat.h>
 #include <vm/pmap.h>
 
 void *
@@ -582,6 +583,7 @@ vremap (unsigned long offset, unsigned long size)
     return NULL;
   
   (void) pmap_map_bd (addr, offset, offset + round_page (size),
+		      x86_pat_uncached(),
 		      VM_PROT_READ | VM_PROT_WRITE);
   
   vmalloc_list_insert (addr, round_page (size));
