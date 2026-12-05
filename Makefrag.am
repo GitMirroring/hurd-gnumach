@@ -362,7 +362,6 @@ include_device_HEADERS = \
 	include/device/net_status.h \
 	include/device/notify.defs \
 	include/device/notify.h \
-	include/device/tape_status.h \
 	include/device/tty_status.h
 
 include_machdir = $(includedir)/mach
