@@ -27,6 +27,7 @@
 #include <mach/boolean.h>
 #include <mach/machine/multiboot.h>
 #include <mach/machine/multiboot2.h>
+#include <i386/pat.h>
 #include <i386/vm_param.h>
 #include <i386at/immc.h>
 #include <vm/pmap.h>
@@ -195,6 +196,11 @@ immc_enable_fb(const uint64_t paddr,
 
   static_assert (IMMC_FB_NUM_PAGETABLES < NPTES);
 
+  pt_mem_type_t mem_type;
+
+  if (! x86_pat_memtype_to_pte (X86_PAT_WC, &mem_type))
+    mem_type = x86_pat_uncached ();
+
   /* Map as much of the frame buffer as possible given the limit of
      IMMC_FB_NUM_PAGETABLES page tables. */
   for (unsigned int i = 0;
@@ -209,7 +215,7 @@ immc_enable_fb(const uint64_t paddr,
 	  if (paddr_map < paddr_end)
 	    {
 	      immc_l1_tables[i][j] = (pa_to_pte (paddr_map)
-				     | INTEL_PTE_NCACHE | INTEL_PTE_WTHRU
+				     | mem_type
 				     | INTEL_PTE_VALID | INTEL_PTE_WRITE);
 	      paddr_map += PAGE_SIZE;
 	    }
