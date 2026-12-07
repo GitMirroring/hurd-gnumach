@@ -58,7 +58,7 @@ immc_ega_scroll (void)
 }
 
 static void
-immc_ega_putc (int col, char c)
+immc_ega_putc (uint32_t col, char c)
 {
   volatile unsigned char *p;
 
@@ -68,14 +68,14 @@ immc_ega_putc (int col, char c)
 }
 
 void (*immc_disp_scroll) (void) = immc_ega_scroll;
-void (*immc_disp_putc) (int col, char c) = immc_ega_putc;
+void (*immc_disp_putc) (uint32_t col, char c) = immc_ega_putc;
 
 static void
 immc_putc(char c)
 {
-	static int ofs = -1;
+	static uint32_t ofs = UINT32_MAX;
 
-	if (ofs < 0 || ofs >= immc_cols)
+	if (ofs == UINT32_MAX || ofs >= immc_cols)
 	{
 		ofs = 0;
 		immc_putc('\n');
@@ -153,7 +153,7 @@ immc_fb_scroll (void)
 }
 
 static void
-immc_fb_putc (int col, char c)
+immc_fb_putc (uint32_t col, char c)
 {
 #ifndef IMMC_SCROLL_DOWN
   fb_disp_put(col + (immc_cols * (immc_rows - 1)), c);

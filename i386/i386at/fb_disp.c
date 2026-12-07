@@ -169,14 +169,14 @@ fb_pos2yc (fb_disp_pos_t pos)
 }
 
 inline
-static short
+static fb_disp_pos_t
 fb_xc2xb (fb_disp_pos_t x)
 {
   return (x * fb_font_w);
 }
 
 inline
-static short
+static fb_disp_pos_t
 fb_yc2yb (fb_disp_pos_t y)
 {
   return (y * (fb_font_h + fb_cursor_h));
@@ -184,7 +184,7 @@ fb_yc2yb (fb_disp_pos_t y)
 
 inline
 static uint8_t *
-fb_xyb2addr (short x, short y)
+fb_xyb2addr (fb_disp_pos_t x, fb_disp_pos_t y)
 {
   return (fb_addr + (fb_bpp * (x + (y * fb_pixels_w))));
 }

@@ -45,8 +45,8 @@
    the remainder of the interface. Only a single display is supported
    although it can be reinitialised with the same function sequence.
 */
-   
-typedef	short fb_disp_pos_t;
+
+typedef	uint32_t fb_disp_pos_t;
 
 /* Initialise the display with frame buffer's virtual address and
    pixel dimensions. bpp must be 24 or 32. */
