@@ -223,14 +223,12 @@ fb_disp_set_dimensions (uint32_t cols, uint32_t rows, uint8_t *charsbuf)
 static void
 fb_paint_cursor (fb_disp_pos_t pos, uint8_t colour)
 {
-  short i, j;
-
   uint8_t *addr = fb_xyb2addr (fb_xc2xb (fb_pos2xc (pos)),
 			       fb_yc2yb (fb_pos2yc (pos)) + fb_font_h);
 
-  for (i = 0; i < fb_cursor_h; i++)
+  for (unsigned int i = 0; i < fb_cursor_h; i++)
     {
-      for (j = 0; j < fb_font_w; j++)
+      for (unsigned int j = 0; j < fb_font_w; j++)
 	{
 	  addr[0] = colour;
 	  addr[1] = colour;
@@ -245,7 +243,6 @@ static void
 fb_drawchar (fb_disp_pos_t x, fb_disp_pos_t y, char ch)
 {
   uint8_t *to, *from;
-  short i, j;
 
   if (ch < fb_font_cmin || ch > fb_font_cmax)
     ch = '?';
@@ -256,9 +253,9 @@ fb_drawchar (fb_disp_pos_t x, fb_disp_pos_t y, char ch)
 
   from = fb_font_start + (ch * fb_font_h);
 
-  for (i = 0; i < fb_font_h; ++i)
+  for (unsigned int i = 0; i < fb_font_h; ++i)
     {
-      for (j = 0; j < fb_font_w; j++)
+      for (unsigned int j = 0; j < fb_font_w; j++)
 	{
 	  uint8_t colour = ((*from & (1 << (7 - j)))
 			    ? fb_colbyte_white
