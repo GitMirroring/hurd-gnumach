@@ -44,14 +44,37 @@
    fb_disp_set_dimensions() before writing to the frame buffer with
    the remainder of the interface. Only a single display is supported
    although it can be reinitialised with the same function sequence.
+
+   Care needs to be taken to prevent the possibility of arithmetic
+   overflow during the various internal calculations. To keep things
+   simple, character coordinates are limited to UINT16_MAX. Each
+   character position is of a fixed size given the inbuilt fixed font
+   size and cursor height dimensions. This leads to the following
+   maximum display resolutions which are higher than any expected and
+   in any case attempting to support such resolutions with this
+   software implementation would perform very poorly.
 */
+#define FB_DISP_MAX_HRES 524288
+#define FB_DISP_MAX_VRES 1048576
 
 typedef	uint32_t fb_disp_pos_t;
 
-/* Initialise the display with frame buffer's virtual address and
-   pixel dimensions. bpp must be 24 or 32. */
+/* Initialise the display with the frame buffer's virtual address and
+   pixel dimensions. 'pitch' is the number of bytes per scanline which
+   might be larger than (width * (bpp / 8)). Initialisation fails and
+   returns FALSE if:
+
+   1) bpp is neither 24 nor 32.
+   2) width exceeds FB_DISP_MAX_HRES
+   3) height exceeds FB_DISP_MAX_VRES
+   4) pitch is smaller than is implied by width and bpp.
+   5) the display is so small it has 0 character width or height.
+   6) the calculated high frame buffer address is invalid.
+*/
 boolean_t
-fb_disp_init (void *v_addr, uint32_t width, uint32_t height, uint8_t bpp);
+fb_disp_init (void *v_addr,
+	      uint32_t pitch, uint32_t width, uint32_t height,
+	      uint8_t bpp);
 
 /* The maximum number of character columns and rows supported by the
    frame buffer pixel dimensions. */

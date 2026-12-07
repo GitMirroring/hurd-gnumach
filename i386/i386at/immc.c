@@ -142,12 +142,16 @@ static void
 immc_fb_scroll (void)
 {
 #ifndef IMMC_SCROLL_DOWN
-  fb_disp_mvup (immc_cols, 0, immc_cols * (immc_rows - 1));
+  if (immc_rows > 1)
+    fb_disp_mvup (immc_cols, 0, immc_cols * (immc_rows - 1));
+
   fb_disp_clear ((immc_rows - 1) * immc_cols, immc_cols);
 #else
-  fb_disp_mvdown((immc_cols * (immc_rows - 1)) - 1,
-		 (immc_cols * immc_rows) - 1,
-		 immc_cols * (immc_rows - 1));
+  if (immc_rows > 1)
+    fb_disp_mvdown((immc_cols * (immc_rows - 1)) - 1,
+		   (immc_cols * immc_rows) - 1,
+		   immc_cols * (immc_rows - 1));
+
   fb_disp_clear(0, immc_cols);
 #endif
 }
@@ -169,16 +173,22 @@ immc_l2_table[NPTES] __aligned(PAGE_SIZE);
 static pt_entry_t
 immc_l1_tables[IMMC_FB_NUM_PAGETABLES][NPTES] __aligned(PAGE_SIZE);
 
+/* A successful initialisation results in a non-NULL immc_fb_vaddr. */
 static void
 immc_enable_fb(const uint64_t paddr,
+	       const uint32_t pitch,
 	       const uint32_t width,
 	       const uint32_t height,
 	       const uint8_t  bpp)
 {
-  uint64_t fb_size = (width * height * (bpp / 8));
+  uint64_t fb_size = ((uint64_t)pitch * (uint64_t)height);
 
-  const uint64_t paddr_end = round_page (paddr + fb_size);
+  const uint64_t paddr_end = (round_page (paddr + fb_size) - 1);
   uint64_t paddr_map = trunc_page (paddr);
+
+  /* Check for invalid input parameters. */
+  if (pitch == 0 || paddr_end < paddr_map)
+    return;
 
   memset (immc_l3_table, 0, sizeof (immc_l3_table));
   memset (immc_l2_table, 0, sizeof (immc_l2_table));
@@ -211,7 +221,7 @@ immc_enable_fb(const uint64_t paddr,
   immc_l3_table[0] = (pa_to_pte (_kvtophys (&immc_l2_table))
 		      | INTEL_PTE_VALID | INTEL_PTE_WRITE);
 
-  uint32_t mapped_height = ((paddr_map - paddr) / width / (bpp / 8));
+  uint32_t mapped_height = ((paddr_map - paddr) / pitch);
 
   if (mapped_height > height)
     mapped_height = height;
@@ -224,7 +234,7 @@ immc_enable_fb(const uint64_t paddr,
 	(pa_to_pte (_kvtophys (&immc_l3_table))
 	 | INTEL_PTE_VALID | INTEL_PTE_WRITE);
 
-      if (fb_disp_init (IMMC_FB_VADDR, width, mapped_height, bpp))
+      if (fb_disp_init (IMMC_FB_VADDR, pitch, width, mapped_height, bpp))
 	{
 	  immc_rows = fb_disp_max_rows();
 	  immc_cols = fb_disp_max_cols();
@@ -261,6 +271,7 @@ immc_enable(const void *mbi, const uint32_t magic)
 	  && mb1->fb_info.framebuffer_type == MULTIBOOT_FRAMEBUFFER_TYPE_RGB)
 	{
 	  immc_enable_fb(mb1->fb_info.framebuffer_addr,
+			 mb1->fb_info.framebuffer_pitch,
 			 mb1->fb_info.framebuffer_width,
 			 mb1->fb_info.framebuffer_height,
 			 mb1->fb_info.framebuffer_bpp);
@@ -288,6 +299,7 @@ immc_enable(const void *mbi, const uint32_t magic)
 		  == MULTIBOOT2_FRAMEBUFFER_TYPE_RGB)
 		{
 		  immc_enable_fb(fb_tag->common.framebuffer_addr,
+				 fb_tag->common.framebuffer_pitch,
 				 fb_tag->common.framebuffer_width,
 				 fb_tag->common.framebuffer_height,
 				 fb_tag->common.framebuffer_bpp);

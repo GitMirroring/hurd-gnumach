@@ -120,6 +120,7 @@ static uint8_t vgafont14[] = {
 
 static void    *fb_addr;
 static uint32_t fb_pixels_w, fb_pixels_h;
+static uint32_t fb_pitch;
 static uint32_t fb_chars_w, fb_chars_h;
 static uint8_t *fb_chars_buf;
 static uint8_t  fb_bpp; /* bytes per pixel (not bits) */
@@ -137,17 +138,28 @@ static const uint32_t fb_cursor_h = 2;
 #define fb_colbyte_black 0x00
 
 boolean_t
-fb_disp_init (void *addr, uint32_t width, uint32_t height, uint8_t bpp)
+fb_disp_init (void *addr,
+	      uint32_t pitch, uint32_t width, uint32_t height,
+	      uint8_t bpp)
 {
-  if (bpp != 24 && bpp != 32)
+  if ((bpp != 24 && bpp != 32)
+      || width  >= FB_DISP_MAX_HRES
+      || height >= FB_DISP_MAX_VRES
+      || pitch  < (width * (bpp / 8))
+      /* There must be at least 1 row and 1 column. */
+      || width  < fb_font_w
+      || height < (fb_font_h + fb_cursor_h))
+    return FALSE;
+
+  /* Check for invalid parameters causing address space overflow. */
+  if ((addr + ((uint64_t)pitch * height)) < addr)
     return FALSE;
 
   fb_pixels_w = width;
   fb_pixels_h = height;
   fb_bpp = (bpp / 8);
-
+  fb_pitch = pitch;
   fb_addr = addr;
-
   fb_chars_w = fb_disp_max_cols ();
   fb_chars_h = fb_disp_max_rows ();
 
@@ -186,7 +198,7 @@ inline
 static uint8_t *
 fb_xyb2addr (fb_disp_pos_t x, fb_disp_pos_t y)
 {
-  return (fb_addr + (fb_bpp * (x + (y * fb_pixels_w))));
+  return (fb_addr + (x * fb_bpp) + ((uint64_t)y * fb_pitch));
 }
 
 uint32_t
@@ -206,6 +218,8 @@ fb_disp_set_dimensions (uint32_t cols, uint32_t rows, uint8_t *charsbuf)
 {
   if (cols <= fb_disp_max_cols ()
       && rows <= fb_disp_max_rows ()
+      && cols > 0
+      && rows > 0
       && charsbuf != NULL)
     {
       fb_chars_w = cols;
@@ -235,7 +249,7 @@ fb_paint_cursor (fb_disp_pos_t pos, uint8_t colour)
 	  addr[2] = colour;
 	  addr += fb_bpp;
 	}
-      addr += (fb_bpp * (fb_pixels_w - fb_font_w));
+      addr += (fb_pitch - (fb_font_w * fb_bpp));
     }
 }
 
@@ -266,7 +280,7 @@ fb_drawchar (fb_disp_pos_t x, fb_disp_pos_t y, char ch)
 	  to[2] = colour;
 	  to += fb_bpp;
 	}
-      to += (fb_bpp * (fb_pixels_w - fb_font_w));
+      to += (fb_pitch - (fb_font_w * fb_bpp));
       from++;
     }
 }
@@ -379,5 +393,11 @@ fb_disp_cls (void)
 {
   assert (fb_addr != NULL);
 
-  memset (fb_addr, fb_colbyte_black, fb_pixels_w * fb_pixels_h * fb_bpp);
+  void *addr = fb_addr;
+
+  for (uint32_t i = 0; i < fb_pixels_h; i++)
+    {
+      memset (addr, fb_colbyte_black, fb_pixels_w * fb_bpp);
+      addr += fb_pitch;
+    }
 }
