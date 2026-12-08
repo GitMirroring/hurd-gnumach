@@ -197,7 +197,6 @@ libkernel_a_SOURCES += \
 	kern/sched.h \
 	kern/sched_prim.c \
 	kern/sched_prim.h \
-	kern/shuttle.h \
 	kern/startup.c \
 	kern/startup.h \
 	kern/strings.c \
@@ -381,9 +380,7 @@ include_mach_HEADERS = \
 	include/mach/notify.defs \
 	include/mach/std_types.defs \
 	include/mach/experimental.defs \
-	include/mach/alert.h \
 	include/mach/boolean.h \
-	include/mach/boot.h \
 	include/mach/default_pager_types.h \
 	include/mach/exception.h \
 	include/mach/host_info.h \
@@ -400,7 +397,6 @@ include_mach_HEADERS = \
 	include/mach/port.h \
 	include/mach/processor_info.h \
 	include/mach/profil.h \
-	include/mach/profilparam.h \
 	include/mach/std_types.h \
 	include/mach/syscall_sw.h \
 	include/mach/task_info.h \
@@ -425,7 +421,6 @@ include_mach_HEADERS = \
 # If we name this `*_execdir', Automake won't add it to `install-data'...
 include_mach_eXecdir = $(includedir)/mach/exec
 include_mach_eXec_HEADERS = \
-	include/mach/exec/a.out.h \
 	include/mach/exec/elf.h \
 	include/mach/exec/exec.h
 
