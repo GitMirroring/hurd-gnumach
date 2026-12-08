@@ -114,6 +114,25 @@ static void charclear(csrpos_t to, int count, char chattr);
 static void charsetcursor(csrpos_t newpos);
 static void kd_noopreset(void);
 
+#if defined(__x86_64__) && !defined (MACH_XEN)
+#define KD_HAS_FRAMEBUFFER
+#endif
+
+#ifdef KD_HAS_FRAMEBUFFER
+#include <i386/pat.h>
+#include <i386at/fb_disp.h>
+#include <mach/machine/multiboot.h>
+
+static boolean_t kd_fb_init (void);
+static void kd_fb_charput (csrpos_t pos, char ch, char chattr);
+static void kd_fb_mvup (csrpos_t from, csrpos_t to, int count);
+static void kd_fb_mvdown (csrpos_t from, csrpos_t to, int count);
+static void kd_fb_charclear (csrpos_t to, int count, char chattr);
+static void kd_fb_setcursor (csrpos_t newpos);
+
+static uint8_t kd_fb_char_matrix[80*25];
+#endif /* KD_HAS_FRAMEBUFFER */
+
 /*
  * These routines define the interface to the device-specific layer.
  * See kdsoft.h for a more complete description of what each routine does.
@@ -1114,7 +1133,10 @@ kdinit(void)
 	 * board specific initialization: set up globals and kd_dxxx
 	 * pointers, and synch displayed cursor with logical cursor.
 	 */
-	kd_xga_init();
+#ifdef KD_HAS_FRAMEBUFFER
+	if (! kd_fb_init())
+#endif /* KD_HAS_FRAMEBUFFER */
+	  kd_xga_init();
 
 	/* get rid of any garbage in output buffer */
 	if (inb(K_STATUS) & K_OBUF_FUL)
@@ -2619,6 +2641,60 @@ kd_xga_init(void)
 	kd_setpos(xga_getpos());
 }
 
+#ifdef KD_HAS_FRAMEBUFFER
+static boolean_t
+kd_fb_init(void)
+{
+  bool result = FALSE;
+
+  extern struct multiboot_raw_info boot_info;
+
+  if (boot_info.flags & MULTIBOOT_FRAMEBUFFER
+      && boot_info.fb_info.framebuffer_type == MULTIBOOT_FRAMEBUFFER_TYPE_RGB)
+    {
+      pt_mem_type_t mem_type;
+
+      if (! x86_pat_memtype_to_pte (X86_PAT_WC, &mem_type))
+	mem_type = x86_pat_uncached ();
+
+      vm_size_t map_size = ((vm_size_t)boot_info.fb_info.framebuffer_pitch
+			    * boot_info.fb_info.framebuffer_height);
+      vm_offset_t map_base;
+
+      void *addr = kmem_map_aligned_physmem
+	(boot_info.fb_info.framebuffer_addr,
+	 &map_size,
+	 &map_base,
+	 mem_type,
+	 VM_PROT_READ | VM_PROT_WRITE);
+
+      if (addr != NULL)
+	{
+	  if (fb_disp_init (addr,
+			    boot_info.fb_info.framebuffer_pitch,
+			    boot_info.fb_info.framebuffer_width,
+			    boot_info.fb_info.framebuffer_height,
+			    boot_info.fb_info.framebuffer_bpp)
+	      && fb_disp_set_dimensions (kd_cols, kd_lines, kd_fb_char_matrix))
+	    {
+	      fb_disp_cls ();
+
+	      kd_dput = kd_fb_charput;
+	      kd_dmvup = kd_fb_mvup;
+	      kd_dmvdown = kd_fb_mvdown;
+	      kd_dclear = kd_fb_charclear;
+	      kd_dsetcursor = kd_fb_setcursor;
+	      result = TRUE;
+	    }
+
+	  if (!result)
+	    kmem_free (kernel_map, map_base, map_size);
+	}
+    }
+
+  return result;
+}
+#endif /* KD_HAS_FRAMEBUFFER */
 
 /*
  * charput:
@@ -2698,6 +2774,44 @@ static void
 kd_noopreset(void)
 {
 }
+
+#ifdef KD_HAS_FRAMEBUFFER
+static void
+kd_fb_charput (csrpos_t pos, char ch, char charattr)
+{
+  fb_disp_put (pos / ONE_SPACE, ch);
+}
+
+static void
+kd_fb_mvup (csrpos_t from, csrpos_t to, int count)
+{
+  fb_disp_hide_cursor (kd_curpos / ONE_SPACE);
+  fb_disp_mvup (from / ONE_SPACE, to / ONE_SPACE, count);
+  fb_disp_show_cursor (kd_curpos / ONE_SPACE);
+}
+
+static void
+kd_fb_mvdown (csrpos_t from, csrpos_t to, int count)
+{
+  fb_disp_hide_cursor (kd_curpos / ONE_SPACE);
+  fb_disp_mvdown (from / ONE_SPACE, to / ONE_SPACE, count);
+  fb_disp_show_cursor (kd_curpos / ONE_SPACE);
+}
+
+static void
+kd_fb_charclear (csrpos_t to, int count, char chattr)
+{
+  fb_disp_clear (to / ONE_SPACE, count);
+}
+
+static void
+kd_fb_setcursor (csrpos_t newpos)
+{
+  fb_disp_hide_cursor (kd_curpos / ONE_SPACE);
+  fb_disp_show_cursor (newpos / ONE_SPACE);
+  kd_curpos = newpos;
+}
+#endif /* KD_HAS_FRAMEBUFFER */
 
 
 /*
