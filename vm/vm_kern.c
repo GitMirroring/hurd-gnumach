@@ -658,7 +658,9 @@ retry:
  *
  * Parameters:
  * phys_address: physical address, the start address of the table.
- * size: size of the table.
+ * *map_size: IN: size of the table, OUT: size of the mapping.
+ * *map_base: OUT: base virtual address of a successful mapping.
+ *       (map base is optional - can be NULL)
  * mode: access mode. VM_PROT_READ for read, VM_PROT_WRITE for write.
  *
  * Returns a reference to the virtual address if success, NULL if failure.
@@ -667,7 +669,8 @@ retry:
 void*
 kmem_map_aligned_physmem(
 	phys_addr_t	phys_address,
-	vm_size_t	size,
+	vm_size_t      *map_size,
+	vm_offset_t    *map_base,
 	pt_mem_type_t   mem_type,
 	int		mode)
 {
@@ -676,20 +679,21 @@ kmem_map_aligned_physmem(
 	vm_offset_t into_page = phys_address % PAGE_SIZE;
 	phys_addr_t nearest_page = phys_address - into_page;
 
-	size += into_page;
+	vm_size_t size = round_page(*map_size + into_page);
 
-	ret = kmem_alloc_wired(kernel_map, &virt_addr,
-				round_page(size));
+	ret = kmem_alloc_wired(kernel_map, &virt_addr, size);
 
 	if (ret != KERN_SUCCESS)
 		return NULL;
 
 	(void) pmap_map_bd(virt_addr, nearest_page,
-			   nearest_page + round_page(size),
+			   nearest_page + size,
 			   mem_type,
 			   mode);
+	*map_size = size;
 
-	/* XXX remember mapping somewhere so we can free it? */
+	if (map_base != NULL)
+	  *map_base = virt_addr;
 
 	return (void *) (virt_addr + into_page);
 }

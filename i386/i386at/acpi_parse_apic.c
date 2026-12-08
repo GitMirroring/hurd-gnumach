@@ -272,7 +272,8 @@ kmem_map_aligned_table(
 {
   return kmem_map_aligned_physmem(
 	phys_address,
-	size,
+	&size,
+	NULL,
 	x86_pat_uncached(),
 	mode);
 }
