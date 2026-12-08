@@ -914,7 +914,7 @@ static void ahci_probe_dev(unsigned char bus, unsigned char device)
 	const volatile struct ahci_port *ahci_port;
 	unsigned nports, n, i;
 	unsigned port_map;
-	unsigned bar;
+	unsigned bar, bar_offset;
 	unsigned char irq;
 
 	dev = PCI_SLOT(device);
@@ -951,7 +951,8 @@ static void ahci_probe_dev(unsigned char bus, unsigned char device)
 	printk("AHCI SATA %02x:%02x.%x BAR 0x%x IRQ %u\n", bus, dev, fun, bar, irq);
 
 	/* Map mmio */
-	ahci_host = vremap(bar, 0x2000);
+	bar_offset = bar & (PAGE_SIZE-1);
+	ahci_host = vremap(bar - bar_offset, 0x2000 + bar_offset) + bar_offset;
 
 	/* Request IRQ */
 	if (request_irq(irq, &ahci_interrupt, SA_SHIRQ, "ahci", (void*) ahci_host)) {
