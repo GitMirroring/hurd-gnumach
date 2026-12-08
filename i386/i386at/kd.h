@@ -236,12 +236,6 @@ WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  * (See kdsoft.h for more details on the device-independent display.)
  */
 #define ONE_SPACE	2		/* bytes in 1 char, EGA-like display */
-#define BOTTOM_LINE 	3840		/* 1st byte in last line of display */
-#define ONE_PAGE 	4000		/* number of bytes in page */
-#define ONE_LINE 	160		/* number of bytes in line */
-
-#define BEG_OF_LINE(pos)	((pos) - (pos)%ONE_LINE)
-#define CURRENT_COLUMN(pos)	(((pos) % ONE_LINE) / ONE_SPACE)
 
 #define NUMKEYS		89
 #define NUMSTATES	5		/* NORM_STATE, ... */

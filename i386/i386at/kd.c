@@ -130,7 +130,13 @@ static void kd_fb_mvdown (csrpos_t from, csrpos_t to, int count);
 static void kd_fb_charclear (csrpos_t to, int count, char chattr);
 static void kd_fb_setcursor (csrpos_t newpos);
 
-static uint8_t kd_fb_char_matrix[80*25];
+/* These limits must respect that the cursor position is of type
+   short: (KD_FB_MAXCOLS * KD_FB_MAXROWS * ONE_SPACE ) must be less
+   than INT16_MAX. */
+#define KD_FB_MAXCOLS  160
+#define KD_FB_MAXROWS  60
+
+static uint8_t kd_fb_char_matrix[KD_FB_MAXCOLS * KD_FB_MAXROWS];
 #endif /* KD_HAS_FRAMEBUFFER */
 
 /*
@@ -159,6 +165,22 @@ short	kd_cols		= 80;
 char	kd_attr		= KA_NORMAL;	/* current attribute */
 char	kd_color	= KA_NORMAL;
 char	kd_attrflags	= 0;		/* Not reverse, underline, blink */
+
+#ifdef KD_HAS_FRAMEBUFFER
+/* 1st byte in last line of display */
+#define BOTTOM_LINE 	((kd_lines - 1) * kd_cols * ONE_SPACE)
+/* number of bytes in page */
+#define ONE_PAGE 	(kd_lines * kd_cols * ONE_SPACE)
+/* number of bytes in line */
+#define ONE_LINE 	(kd_cols * ONE_SPACE)
+#else /* KD_HAS_FRAMEBUFFER */
+#define BOTTOM_LINE 	3840		/* 1st byte in last line of display */
+#define ONE_PAGE 	4000		/* number of bytes in page */
+#define ONE_LINE 	160		/* number of bytes in line */
+#endif /* KD_HAS_FRAMEBUFFER */
+
+#define BEG_OF_LINE(pos)	((pos) - (pos)%ONE_LINE)
+#define CURRENT_COLUMN(pos)	(((pos) % ONE_LINE) / ONE_SPACE)
 
 /*
  * kd_state shows the state of the modifier keys (ctrl, caps lock,
@@ -2674,17 +2696,31 @@ kd_fb_init(void)
 			    boot_info.fb_info.framebuffer_pitch,
 			    boot_info.fb_info.framebuffer_width,
 			    boot_info.fb_info.framebuffer_height,
-			    boot_info.fb_info.framebuffer_bpp)
-	      && fb_disp_set_dimensions (kd_cols, kd_lines, kd_fb_char_matrix))
+			    boot_info.fb_info.framebuffer_bpp))
 	    {
-	      fb_disp_cls ();
+	      uint32_t cols = KD_FB_MAXCOLS;
+	      if (cols > fb_disp_max_cols())
+		cols = fb_disp_max_cols();
 
-	      kd_dput = kd_fb_charput;
-	      kd_dmvup = kd_fb_mvup;
-	      kd_dmvdown = kd_fb_mvdown;
-	      kd_dclear = kd_fb_charclear;
-	      kd_dsetcursor = kd_fb_setcursor;
-	      result = TRUE;
+	      uint32_t lines = KD_FB_MAXROWS;
+	      if (lines > fb_disp_max_rows ())
+		lines = fb_disp_max_rows ();
+
+	      /* We need more than 1 line for scroll to function. */
+	      if (lines > 1
+		  && fb_disp_set_dimensions (cols, lines, kd_fb_char_matrix))
+		{
+		  fb_disp_cls ();
+
+		  kd_dput = kd_fb_charput;
+		  kd_dmvup = kd_fb_mvup;
+		  kd_dmvdown = kd_fb_mvdown;
+		  kd_dclear = kd_fb_charclear;
+		  kd_dsetcursor = kd_fb_setcursor;
+		  kd_lines = lines;
+		  kd_cols = cols;
+		  result = TRUE;
+		}
 	    }
 
 	  if (!result)
