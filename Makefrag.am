@@ -391,7 +391,6 @@ include_mach_HEADERS = \
 	include/mach/mach_param.h \
 	include/mach/mach_types.h \
 	include/mach/machine.h \
-	include/mach/macro_help.h \
 	include/mach/memory_object.h \
 	include/mach/message.h \
 	include/mach/mig_errors.h \
