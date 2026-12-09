@@ -819,6 +819,7 @@ comstop(
 	    tp->t_state |= TS_FLUSH;
 }
 
+#if MACH_KDB
 /*
  *
  * Code to be called from debugger.
@@ -848,6 +849,7 @@ int compr(int unit)
 	compr_addr(cominfo[unit]->address);
 	return(0);
 }
+#endif
 
 int
 comgetc(int unit)
