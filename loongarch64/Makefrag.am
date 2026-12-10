@@ -31,6 +31,7 @@ include_mach_loongarch64_HEADERS = \
 	loongarch64/include/mach/loongarch64/boolean.h \
 	loongarch64/include/mach/loongarch64/kern_return.h \
 	loongarch64/include/mach/loongarch64/machine_types.defs \
+	loongarch64/include/mach/loongarch64/thread_status.h \
 	loongarch64/include/mach/loongarch64/vm_param.h \
 	loongarch64/include/mach/loongarch64/vm_types.h
 
