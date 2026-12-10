@@ -63,8 +63,7 @@ libkernel_a_SOURCES += \
 	ddb/db_write_cmd.c \
 	ddb/db_write_cmd.h \
 	ddb/nlist.h \
-	ddb/stab.h \
-	ddb/tr.h
+	ddb/stab.h
 
 # We need frame pointers for trace to work properly.
 AM_CFLAGS += -fno-omit-frame-pointer -fno-optimize-sibling-calls
