@@ -179,7 +179,7 @@ static inline void runq_clrbit(unsigned long *bitmap, int pri) {
 }
 
 static inline void runq_findbit(const unsigned long *bitmap, int *low) {
-  int i;
+  unsigned long i;
   unsigned long word;
   const int bits_per_long = sizeof(unsigned long) * 8;
 

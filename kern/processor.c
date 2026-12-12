@@ -135,7 +135,7 @@ void pset_sys_init(void)
 void pset_init(
 	processor_set_t	pset)
 {
-	int	i;
+	unsigned long  i;
 
 	simple_lock_init(&pset->runq.lock);
 	pset->runq.low = NRQS;
@@ -190,7 +190,7 @@ void processor_init(
 	processor_t 	pr,
 	int		slot_num)
 {
-	int	i;
+	unsigned long  i;
 
 	simple_lock_init(&pr->runq.lock);
 	pr->runq.low = NRQS;
