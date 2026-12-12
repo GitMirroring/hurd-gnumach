@@ -1022,7 +1022,7 @@ biosmem_load_segment(struct biosmem_segment *seg, uint64_t max_phys_end)
         }
 
         printf("biosmem: warning: segment %s truncated to tested %#"PRIx64"\n",
-               vm_page_seg_name(seg_index), MAX_PHYS_END);
+               vm_page_seg_name(seg_index), (uint64_t)MAX_PHYS_END);
         phys_end = MAX_PHYS_END;
     }
 
