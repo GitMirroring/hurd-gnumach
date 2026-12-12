@@ -2667,7 +2667,7 @@ kd_xga_init(void)
 static boolean_t
 kd_fb_init(void)
 {
-  bool result = FALSE;
+  boolean_t result = FALSE;
 
   extern struct multiboot_raw_info boot_info;
 
