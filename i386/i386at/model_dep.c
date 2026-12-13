@@ -809,7 +809,7 @@ void c_boot_entry(vm_offset_t bi, uint32_t magic)
 {
 	const struct multiboot2_raw_info *mb2_info = NULL;
 	int cpu_type = discover_x86_cpu_type ();
-	(void) cpu_type);
+	(void) cpu_type;
 
 	x86_pat_init ();
 
