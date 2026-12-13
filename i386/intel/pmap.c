@@ -3270,7 +3270,6 @@ pmap_unmap_page_zero (void)
 void
 pmap_make_temporary_mapping(void)
 {
-	int i;
 	/*
 	 * We'll have to temporarily install a direct mapping
 	 * between physical memory and low linear memory,
@@ -3281,7 +3280,7 @@ pmap_make_temporary_mapping(void)
 	if ((vm_offset_t)(-delta) < delta)
 		delta = (vm_offset_t)(-delta);
 	int nb_direct = delta >> PDESHIFT;
-	for (i = 0; i < nb_direct; i++)
+	for (int i = 0; i < nb_direct; i++)
 		kernel_page_dir[lin2pdenum_cont(INIT_VM_MIN_KERNEL_ADDRESS) + i] =
 			kernel_page_dir[lin2pdenum_cont(LINEAR_MIN_KERNEL_ADDRESS) + i];
 #endif
@@ -3298,7 +3297,7 @@ pmap_make_temporary_mapping(void)
 #ifndef __x86_64__
 	const int PDPNUM_KERNEL = PDPNUM;
 #endif
-	for (i = 0; i < PDPNUM_KERNEL; i++)
+	for (int i = 0; i < PDPNUM_KERNEL; i++)
 		pmap_set_page_readonly_init((void*) kernel_page_dir + i * INTEL_PGBYTES);
 #if PAE
 #ifndef __x86_64__
