@@ -45,6 +45,9 @@ extern struct recovery retry_table_end[];
 
 extern int call_continuation (continuation_t continuation);
 
+/*
+ * Record cpu features in cpu_features, and return the CPU type
+ */
 extern int discover_x86_cpu_type (void);
 
 extern int copyin (const void *userbuf, void *kernelbuf, size_t cn);

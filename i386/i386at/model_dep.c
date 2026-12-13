@@ -808,9 +808,8 @@ void c_boot_entry(vm_offset_t bi, uint32_t magic)
 #endif
 {
 	const struct multiboot2_raw_info *mb2_info = NULL;
-#if !defined(__x86_64__) || defined(USER32)
 	int cpu_type = discover_x86_cpu_type ();
-#endif
+	(void) cpu_type);
 
 	x86_pat_init ();
 
