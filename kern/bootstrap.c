@@ -162,7 +162,7 @@ void bootstrap_create(void)
   struct multiboot_module *bmods=NULL;
   if (bmods32)
     {
-      int i;
+      uint32_t i;
       bmods = alloca(boot_info.mods_count * sizeof(*bmods));
       for (i=0; i<boot_info.mods_count; i++)
         {

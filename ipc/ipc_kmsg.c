@@ -1423,7 +1423,7 @@ ipc_kmsg_copyin_body(
 					{
 						mach_port_name_t *src = (mach_port_name_t*)addr;
 						mach_port_t *dst = (mach_port_t*)data;
-						for (int i=0; i<number; i++) {
+						for (unsigned long i=0; i<number; i++) {
 							if (copyin_port(src + i, dst + i)) {
 								kfree(data, length);
 								goto invalid_memory;
@@ -2480,7 +2480,7 @@ ipc_kmsg_copyout_body(
 				if (sizeof(mach_port_name_t) != sizeof(mach_port_t)) {
 					mach_port_t *src = (mach_port_t*)data;
 					mach_port_name_t *dst = (mach_port_name_t*)addr;
-					for (int i=0; i<number; i++) {
+					for (unsigned long i=0; i<number; i++) {
 						if (copyout_port(src + i, dst + i)) {
 							kr = KERN_FAILURE;
 							goto vm_copyout_failure;
