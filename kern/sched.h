@@ -168,12 +168,12 @@ typedef	struct shift	*shift_t, shift_data_t;
  *	Bitmap operations for run queue priority tracking.
  */
 
-static inline void runq_setbit(unsigned long *bitmap, int pri) {
+static inline void runq_setbit(unsigned long *bitmap, unsigned int pri) {
   bitmap[pri / (sizeof(unsigned long) * 8)] |=
     (1UL << (pri % (sizeof(unsigned long) * 8)));
 }
 
-static inline void runq_clrbit(unsigned long *bitmap, int pri) {
+static inline void runq_clrbit(unsigned long *bitmap, unsigned int pri) {
   bitmap[pri / (sizeof(unsigned long) * 8)] &=
     ~(1UL << (pri % (sizeof(unsigned long) * 8)));
 }
@@ -188,8 +188,11 @@ static inline void runq_findbit(const unsigned long *bitmap, int *low) {
     return;
   }
 
+  if (*low < 0) {
+    *low = 0;
+  }
 
-  for (i = *low / bits_per_long; i < NRQS_BITMAP_SIZE; i++) {
+  for (i = (unsigned int)*low / bits_per_long; i < NRQS_BITMAP_SIZE; i++) {
     word = bitmap[i];
 
     if (word != 0) {
@@ -202,7 +205,7 @@ static inline void runq_findbit(const unsigned long *bitmap, int *low) {
 	  break;
       }
 #endif
-      *low = i * bits_per_long + bit;
+      *low = (int)((unsigned int)i * bits_per_long + bit);
       return;
     }
   }
