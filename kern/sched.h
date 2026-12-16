@@ -181,7 +181,7 @@ static inline void runq_clrbit(unsigned long *bitmap, unsigned int pri) {
 static inline void runq_findbit(const unsigned long *bitmap, int *low) {
   unsigned long i;
   unsigned long word;
-  const int bits_per_long = sizeof(unsigned long) * 8;
+  const unsigned int bits_per_long = sizeof(unsigned long) * 8;
 
   if (*low >= NRQS) {
     *low = NRQS;
