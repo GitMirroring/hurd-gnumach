@@ -112,7 +112,7 @@ static inline struct rbtree_node * rbtree_parent(const struct rbtree_node *node)
 /*
  * Translate an insertion point into a slot.
  */
-static inline unsigned long rbtree_slot(struct rbtree_node *parent, int index)
+static inline unsigned long rbtree_slot(struct rbtree_node *parent, unsigned int index)
 {
     assert(rbtree_check_alignment(parent));
     assert(rbtree_check_index(index));

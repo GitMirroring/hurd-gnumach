@@ -196,9 +196,9 @@ static inline void runq_findbit(const unsigned long *bitmap, int *low) {
     word = bitmap[i];
 
     if (word != 0) {
-      int bit;
+      unsigned int bit;
 #if defined(__GNUC__)
-      bit = __builtin_ctzl(word);
+      bit = (unsigned int) __builtin_ctzl(word);
 #else
       for (bit = 0; bit < bits_per_long; bit++) {
 	if (word & (1UL << bit))
